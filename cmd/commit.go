@@ -19,7 +19,12 @@ var commitTypes = []string{"fix", "feat", "docs", "style", "refactor", "test", "
 var commitCmd = &cobra.Command{
 	Use:   "commit",
 	Short: "Create a conventional commit",
-	Args:  cobra.NoArgs,
+	Long: `Interactively build a commit message in the form "type(scope): summary".
+
+If nothing is staged, goot offers to stage everything first. It then asks
+for a type, an optional scope, a summary and optional details, and runs
+git commit.`,
+	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		err := runCommit(context.Background())
 		if errors.Is(err, huh.ErrUserAborted) {
