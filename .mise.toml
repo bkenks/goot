@@ -1,7 +1,6 @@
 [tools]
 go = "1.27.4"
 "go:github.com/spf13/cobra-cli" = "latest"
-gum = "latest"
 
 [shell_alias]
 run = "go run ."
