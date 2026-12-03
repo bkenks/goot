@@ -4,35 +4,78 @@ Copyright © 2026 Brian Kenkel <brian@ktb.dev>
 package cmd
 
 import (
+	"context"
+	"errors"
+	"fmt"
+
+	"charm.land/huh/v2"
+	l "charm.land/log/v2"
+	"github.com/bkenks/goot/internal/git"
 	"github.com/bkenks/goot/internal/tag"
 	"github.com/spf13/cobra"
 )
 
-// bumpCmd represents the bump command
+var pushFlag bool
+
 var bumpCmd = &cobra.Command{
 	Use:   "bump",
-	Short: "A brief description of your command",
-	Long: `A longer description that spans multiple lines and likely contains examples
-and usage of using your command. For example:
+	Short: "Create the next semver tag from conventional commits",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		ctx := context.Background()
 
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
-	Run: func(cmd *cobra.Command, args []string) {
-		tag.Bump()
+		current, next, err := tag.Next()
+		if err != nil {
+			return err
+		}
+
+		pushSet := cmd.Flags().Changed("push")
+		var create bool
+		push := pushFlag
+		form := huh.NewForm(
+			huh.NewGroup(
+				huh.NewConfirm().
+					Title(fmt.Sprintf("Create tag %s?", next)).
+					Description(fmt.Sprintf("%s → %s", current, next)).
+					Affirmative("Create").
+					Negative("Cancel").
+					Value(&create),
+			),
+			huh.NewGroup(
+				huh.NewConfirm().
+					Title(fmt.Sprintf("Push %s to origin?", next)).
+					Affirmative("Push").
+					Negative("Not now").
+					Value(&push),
+			).WithHideFunc(func() bool { return !create || pushSet }),
+		)
+
+		if err := form.Run(); err != nil {
+			if errors.Is(err, huh.ErrUserAborted) {
+				return nil
+			}
+			return err
+		}
+		if !create {
+			return nil
+		}
+
+		if err := tag.Create(ctx, next); err != nil {
+			return err
+		}
+		l.Info("created tag", "version", next)
+
+		if !push {
+			return nil
+		}
+		if err := git.PushTag(ctx, "origin", next); err != nil {
+			return err
+		}
+		l.Info("pushed tag", "version", next)
+		return nil
 	},
 }
 
 func init() {
 	tagCmd.AddCommand(bumpCmd)
-
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// bumpCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// bumpCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
+	bumpCmd.Flags().BoolVar(&pushFlag, "push", false, "push the tag without prompting (--push=false skips the push)")
 }
