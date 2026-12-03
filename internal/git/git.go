@@ -18,6 +18,11 @@ func run(ctx context.Context, args ...string) (string, error) {
 	return strings.TrimSpace(stdout.String()), nil
 }
 
+// Root returns the top-level directory of the repository.
+func Root(ctx context.Context) (string, error) {
+	return run(ctx, "rev-parse", "--show-toplevel")
+}
+
 func CreateTag(ctx context.Context, name, msg string) error {
 	_, err := run(ctx, "tag", "-a", name, "-m", msg)
 	return err
